@@ -39,7 +39,10 @@ h1 span{color:var(--red)}
 .mem b{font-weight:600}.mem small{color:var(--soft);font-size:13px}
 .mem[aria-pressed=true]{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,var(--paper))}
 .addm{flex:none;border-style:dashed;color:var(--soft)}
-.levels{display:flex;gap:6px;margin:6px 0 14px}
+.levels{display:flex;gap:6px;margin:6px 0 10px}
+.topics{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 12px;margin-bottom:2px}
+.topics button{flex:none;min-height:38px;font-size:14px;border-radius:999px;padding:6px 14px}
+.topics button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
 .levels button{flex:1}.levels button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .newmem{display:none;gap:8px;margin-bottom:10px;flex-wrap:wrap}.newmem.on{display:flex}
 .memmsg{margin:-4px 0 10px;font-size:14px;color:var(--soft);min-height:0}.memmsg:empty{display:none}
@@ -54,6 +57,8 @@ h1 span{color:var(--red)}
 <div class="levels" id="levels">
   <button data-l="0" aria-pressed="true">Dễ</button><button data-l="1" aria-pressed="false">Vừa</button><button data-l="2" aria-pressed="false">Khó</button>
 </div>
+<div class="topics" id="topics" role="group" aria-label="Chủ đề"></div>
+<div class="modes" id="modes" role="group" aria-label="Chế độ"><button data-m="listen" aria-pressed="true">Nghe chép</button><button data-m="speak" aria-pressed="false">Tập nói</button></div>
 
 <style>
 .page{position:relative;background:var(--paper);border-radius:18px;padding:20px 18px 20px 46px;box-shadow:0 1px 0 var(--line),0 12px 30px -18px color-mix(in srgb,var(--ink) 40%,transparent);
@@ -75,7 +80,7 @@ textarea::placeholder{color:color-mix(in srgb,var(--soft) 70%,transparent)}
 .primary{background:var(--red);color:#fff;border-color:var(--red);font-weight:600;flex:1 1 100%}
 .acts button:not(.primary){flex:1}
 </style>
-<section class="page" aria-label="Bài nghe">
+<section class="page" id="listen" aria-label="Bài nghe">
   <div class="top"><span id="qnum">Câu 1</span><span id="plays">Đã nghe: 0 lần</span></div>
   <div class="player">
     <button class="big" id="play" aria-label="Nghe câu"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
@@ -96,10 +101,15 @@ textarea::placeholder{color:color-mix(in srgb,var(--soft) 70%,transparent)}
 <style>
 .res{margin-top:16px;background:var(--paper);border-radius:18px;padding:18px;border:1.5px solid var(--line);display:none}
 .res.on{display:block}
-.score{display:flex;align-items:baseline;gap:12px}
+body.speaking #listen,body.speaking #res{display:none!important}
+body.speaking #speak{display:block}
+.score{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 .score b{font-size:clamp(40px,12vw,56px);line-height:1;font-weight:800}
 .words{display:flex;flex-wrap:wrap;gap:6px 8px;margin:14px 0;font-family:"Patrick Hand",cursive;font-size:22px}
 .w{padding:0 8px;border-radius:8px;border-bottom:3px solid transparent}
+.meaning{margin:0 0 12px;padding:10px 14px;border-left:4px solid var(--ok);background:color-mix(in srgb,var(--ok) 9%,var(--paper));border-radius:0 10px 10px 0}
+.meaning:empty{display:none}
+.meaning b{color:var(--ok)}
 .w.ok{color:var(--ok)}
 .w.bad{color:var(--red);text-decoration:line-through;border-color:var(--red)}
 .w.near{color:var(--warn);border-color:var(--warn)}
@@ -116,6 +126,7 @@ textarea::placeholder{color:color-mix(in srgb,var(--soft) 70%,transparent)}
 <section class="res" id="res" aria-live="polite">
   <div class="score"><b id="pct">0%</b><span id="verdict"></span></div>
   <div class="words" id="words"></div>
+  <p class="meaning" id="meaning"></p>
   <div class="legend"><span><i style="background:var(--ok)"></i>Đúng</span><span><i style="background:var(--red)"></i>Sai</span><span><i style="background:var(--warn)"></i>Thiếu / gần đúng chính tả</span><span><i style="background:var(--soft)"></i>Thừa</span></div>
   <div class="ai" id="ai" hidden><h3>Cô giáo AI nhận xét</h3><div id="aitext"></div></div>
   <div class="key" id="key"><p class="en" id="keyen"></p><p class="vi" id="keyvi"></p></div>
@@ -126,22 +137,89 @@ textarea::placeholder{color:color-mix(in srgb,var(--soft) 70%,transparent)}
 .more button{font-size:14px}
 .note{font-size:13px;color:var(--soft);margin-top:14px}
 </style>
+
+<style>
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 12px;padding:4px;border-radius:14px;background:var(--line)}
+.modes button{border:0;background:transparent;font-weight:600}
+.modes button[aria-pressed=true]{background:var(--paper);box-shadow:0 2px 8px -4px color-mix(in srgb,var(--ink) 40%,transparent)}
+.speak{display:none}.speak.on{display:block}
+.sent{font-family:"Patrick Hand",cursive;font-size:clamp(24px,6.5vw,32px);line-height:1.25;margin:6px 0 4px;color:var(--ink)}
+.sentvi{color:var(--soft);margin:0 0 14px}
+.mic{width:104px;height:104px;border-radius:50%;border:0;background:var(--red);color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px -8px var(--red)}
+.mic svg{width:44px;height:44px}.mic.rec{animation:pulse2 1s infinite}
+@keyframes pulse2{50%{box-shadow:0 0 0 14px color-mix(in srgb,var(--red) 22%,transparent)}}
+.sw{display:inline-flex;flex-direction:column;align-items:flex-start;padding:2px 8px;border-radius:8px;font-family:"Patrick Hand",cursive;font-size:22px}
+.sw.ok{color:var(--ok)}.sw.bad{color:var(--red);border-bottom:3px solid var(--red)}
+.tips{margin:10px 0 0;padding-left:18px}.tips li{margin:4px 0}
+.heard{color:var(--soft);font-size:14px;margin:8px 0 0}
+</style>
+<section class="page speak" id="speak" aria-label="Tập nói">
+  <div class="top"><span id="sqnum">Câu 1</span><span id="srec"></span></div>
+  <p class="sent" id="sent"></p>
+  <p class="sentvi" id="sentvi"></p>
+  <div class="player">
+    <button class="mic" id="mic" aria-label="Bấm để nói"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+    <div class="pctl">
+      <button id="model"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4z"/></svg>Nghe mẫu</button>
+      <button id="mine" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Nghe lại giọng mình</button>
+      <span class="hint" id="sinfo">Bấm mic, đọc xong bấm lần nữa để chấm.</span>
+    </div>
+  </div>
+  <div class="acts"><button id="snext" style="flex:1 1 100%">Câu tiếp →</button></div>
+</section>
+<section class="res" id="sres" aria-live="polite">
+  <div class="score"><b id="spct">0%</b><span id="sverdict"></span></div>
+  <div class="words" id="swords"></div>
+  <p class="heard" id="sheard"></p>
+  <div class="ai"><h3>Cô giáo AI nhận xét phát âm</h3><div id="sfeed"></div><ul class="tips" id="stips"></ul></div>
+</section>
+
 <div class="more">
   <button id="gen">✦ AI tạo câu mới</button>
   <button id="reset">Xoá điểm thành viên</button>
   <button id="delm">Xoá thành viên</button>
   <button id="logout">Thoát tài khoản</button>
 </div>
-<p class="note">Câu có sẵn trong ứng dụng, chia 3 cấp độ. <span id="sync">Đang kết nối kho lưu...</span></p>
+<p class="note">Hơn 100 câu có sẵn, 8 chủ đề, 3 cấp độ, luyện nghe và nói. <span id="sync">Đang kết nối kho lưu...</span></p>
 
 </div>
 <script>
 {
-const BANK=[
-[["I like to drink milk every morning.","Tôi thích uống sữa mỗi sáng."],["My brother has a red bike.","Anh trai tôi có một chiếc xe đạp màu đỏ."],["The cat is sleeping on the sofa.","Con mèo đang ngủ trên ghế sofa."],["We go to school by bus.","Chúng tôi đi học bằng xe buýt."],["She is reading a book now.","Cô ấy đang đọc sách."],["It is very hot today.","Hôm nay trời rất nóng."],["Can you open the door, please?","Bạn có thể mở cửa được không?"],["My mother cooks dinner at six.","Mẹ tôi nấu bữa tối lúc sáu giờ."],["There are three apples on the table.","Có ba quả táo trên bàn."],["I have a lot of homework.","Tôi có rất nhiều bài tập về nhà."],["He plays football with his friends.","Cậu ấy chơi bóng đá với bạn bè."],["Where is my blue pen?","Cây bút xanh của tôi đâu rồi?"],["Let's go to the park on Sunday.","Chủ nhật mình đi công viên nhé."],["The baby is crying in the room.","Em bé đang khóc trong phòng."],["I don't like rainy days.","Tôi không thích những ngày mưa."]],
-[["We visited our grandparents last weekend.","Cuối tuần trước chúng tôi đã thăm ông bà."],["She has been learning English for two years.","Cô ấy đã học tiếng Anh được hai năm."],["If it rains tomorrow, we will stay at home.","Nếu mai trời mưa, chúng ta sẽ ở nhà."],["My father usually reads the news after breakfast.","Bố tôi thường đọc tin tức sau bữa sáng."],["The restaurant was too crowded, so we left.","Nhà hàng quá đông nên chúng tôi đã rời đi."],["Could you tell me how to get to the station?","Bạn có thể chỉ tôi đường đến nhà ga không?"],["I forgot to bring my umbrella this morning.","Sáng nay tôi quên mang ô."],["They are planning a trip to Da Nang next month.","Họ đang lên kế hoạch đi Đà Nẵng tháng tới."],["He was watching TV when the phone rang.","Anh ấy đang xem TV thì điện thoại reo."],["You should drink more water every day.","Bạn nên uống nhiều nước hơn mỗi ngày."],["Our teacher gave us a difficult test yesterday.","Hôm qua cô giáo cho chúng tôi một bài kiểm tra khó."],["I'm looking forward to seeing you again.","Tôi rất mong được gặp lại bạn."],["The shop closes at nine o'clock tonight.","Cửa hàng đóng cửa lúc chín giờ tối nay."],["She decided to take a taxi because it was late.","Cô ấy quyết định đi taxi vì đã muộn."],["Have you ever eaten Japanese food?","Bạn đã bao giờ ăn đồ Nhật chưa?"]],
-[["Although the weather was terrible, the match continued as planned.","Mặc dù thời tiết rất tệ, trận đấu vẫn diễn ra như kế hoạch."],["I would have called you if I had known about the problem.","Tôi đã gọi cho bạn nếu tôi biết về vấn đề đó."],["The new library, which opened last year, attracts thousands of students.","Thư viện mới, mở cửa năm ngoái, thu hút hàng nghìn sinh viên."],["Scientists believe that regular exercise improves both memory and mood.","Các nhà khoa học tin rằng tập thể dục đều đặn cải thiện cả trí nhớ và tâm trạng."],["She hardly ever complains, even when she's under a lot of pressure.","Cô ấy hầu như không bao giờ phàn nàn, kể cả khi chịu nhiều áp lực."],["By the time we arrived, the movie had already started.","Khi chúng tôi đến nơi thì phim đã bắt đầu rồi."],["It's not worth worrying about things you can't control.","Không đáng lo lắng về những điều bạn không kiểm soát được."],["The company announced that it would reduce its prices next quarter.","Công ty thông báo sẽ giảm giá vào quý tới."],["Unless you practise every day, your listening won't improve quickly.","Nếu không luyện mỗi ngày, khả năng nghe của bạn sẽ không tiến bộ nhanh."],["He suggested that we should leave early to avoid the traffic.","Anh ấy gợi ý chúng ta nên đi sớm để tránh kẹt xe."],["Many people find it difficult to wake up early in winter.","Nhiều người thấy khó dậy sớm vào mùa đông."],["The museum is said to be one of the oldest in the country.","Bảo tàng được cho là một trong những nơi lâu đời nhất cả nước."]]
-];
+const BANK={
+"Gia đình":[
+[["My mother cooks dinner at six.","Mẹ tôi nấu bữa tối lúc sáu giờ."],["My brother has a red bike.","Anh trai tôi có một chiếc xe đạp màu đỏ."],["The baby is sleeping now.","Em bé đang ngủ."],["We eat breakfast together every day.","Chúng tôi ăn sáng cùng nhau mỗi ngày."],["My grandfather likes to read the newspaper.","Ông tôi thích đọc báo."]],
+[["We visited our grandparents last weekend.","Cuối tuần trước chúng tôi đã thăm ông bà."],["My sister is getting married next month.","Chị gái tôi sẽ cưới vào tháng sau."],["My father usually washes the dishes after dinner.","Bố tôi thường rửa bát sau bữa tối."],["Our family has lived in this house for ten years.","Gia đình tôi đã sống trong ngôi nhà này được mười năm."]],
+[["Although my parents work long hours, they always make time for us.","Dù bố mẹ tôi làm việc nhiều giờ, họ luôn dành thời gian cho chúng tôi."],["The house that my grandparents built is still standing today.","Ngôi nhà ông bà tôi xây vẫn còn đứng vững đến hôm nay."],["If my brother had studied harder, he would have passed the exam.","Nếu anh tôi học chăm hơn thì anh ấy đã đậu kỳ thi."],["We have been planning a family reunion since last summer.","Chúng tôi đã lên kế hoạch họp mặt gia đình từ mùa hè năm ngoái."]]],
+"Trường học":[
+[["I have a lot of homework today.","Hôm nay tôi có rất nhiều bài tập."],["We go to school by bus.","Chúng tôi đi học bằng xe buýt."],["Where is my blue pen?","Cây bút xanh của tôi đâu rồi?"],["Our teacher is very kind.","Cô giáo của chúng tôi rất tốt bụng."],["Please open your books to page ten.","Các em mở sách trang mười."]],
+[["Our teacher gave us a difficult test yesterday.","Hôm qua cô giáo cho chúng tôi một bài kiểm tra khó."],["I forgot to bring my homework this morning.","Sáng nay tôi quên mang bài tập về nhà."],["Have you finished your science project yet?","Bạn đã làm xong dự án khoa học chưa?"],["The library closes at five on Fridays.","Thư viện đóng cửa lúc năm giờ vào thứ Sáu."]],
+[["Unless you practise every day, your listening won't improve quickly.","Nếu không luyện mỗi ngày, khả năng nghe của bạn sẽ không tiến bộ nhanh."],["The students who finished early were allowed to go home.","Những học sinh làm xong sớm được phép về nhà."],["By the time the bell rang, I had already finished the test.","Khi chuông reo, tôi đã làm xong bài kiểm tra."],["She was praised for helping her classmates with their homework.","Cô ấy được khen vì giúp bạn cùng lớp làm bài tập."]]],
+"Mua sắm":[
+[["How much is this shirt?","Cái áo này giá bao nhiêu?"],["I want to buy some apples.","Tôi muốn mua một ít táo."],["The shop is open now.","Cửa hàng đang mở cửa."],["Can I pay by card?","Tôi trả bằng thẻ được không?"],["These shoes are too small.","Đôi giày này quá nhỏ."]],
+[["Do you have this dress in a bigger size?","Bạn có chiếc váy này cỡ lớn hơn không?"],["The supermarket is having a big sale this week.","Siêu thị đang giảm giá lớn tuần này."],["I bought a new phone for my mother yesterday.","Hôm qua tôi đã mua điện thoại mới cho mẹ."],["Could you put these things in a bag, please?","Bạn bỏ mấy thứ này vào túi giúp tôi nhé?"]],
+[["If the price had been lower, I would have bought two of them.","Nếu giá rẻ hơn thì tôi đã mua hai cái rồi."],["The jacket that I ordered online arrived much later than expected.","Chiếc áo khoác tôi đặt trên mạng đến muộn hơn nhiều so với dự kiến."],["You can return the item within thirty days as long as you keep the receipt.","Bạn có thể trả hàng trong vòng ba mươi ngày miễn là giữ hoá đơn."],["Many people prefer shopping online because it saves a lot of time.","Nhiều người thích mua sắm trực tuyến vì nó tiết kiệm nhiều thời gian."]]],
+"Ăn uống":[
+[["I like to drink milk every morning.","Tôi thích uống sữa mỗi sáng."],["This soup is very hot.","Món súp này rất nóng."],["Do you want some tea?","Bạn có muốn uống trà không?"],["We eat rice every day.","Chúng tôi ăn cơm mỗi ngày."],["My favourite fruit is mango.","Loại trái cây tôi thích nhất là xoài."]],
+[["Can we have the menu, please?","Cho chúng tôi xem thực đơn được không?"],["The restaurant was too crowded, so we left.","Nhà hàng quá đông nên chúng tôi đã rời đi."],["Have you ever eaten Japanese food?","Bạn đã bao giờ ăn đồ Nhật chưa?"],["I usually have bread and eggs for breakfast.","Tôi thường ăn bánh mì và trứng vào bữa sáng."]],
+[["The noodle shop on the corner is famous for its spicy beef soup.","Quán mì ở góc đường nổi tiếng với món bún bò cay."],["If you add a little more salt, the dish will taste much better.","Nếu bạn cho thêm chút muối, món ăn sẽ ngon hơn nhiều."],["We had already ordered dessert when the main course finally arrived.","Chúng tôi đã gọi tráng miệng rồi thì món chính mới đến."],["Eating too much sugar can be bad for your teeth and your health.","Ăn quá nhiều đường có thể không tốt cho răng và sức khoẻ."]]],
+"Du lịch":[
+[["Let's go to the beach on Sunday.","Chủ nhật mình đi biển nhé."],["Where is the train station?","Nhà ga ở đâu vậy?"],["I have two tickets.","Tôi có hai vé."],["The hotel room is very clean.","Phòng khách sạn rất sạch."],["We are going to Hanoi tomorrow.","Ngày mai chúng tôi đi Hà Nội."]],
+[["They are planning a trip to Da Nang next month.","Họ đang lên kế hoạch đi Đà Nẵng tháng tới."],["Could you tell me how to get to the airport?","Bạn chỉ tôi đường đến sân bay được không?"],["Our flight was delayed because of the bad weather.","Chuyến bay của chúng tôi bị hoãn vì thời tiết xấu."],["I'd like to book a room for three nights.","Tôi muốn đặt một phòng trong ba đêm."]],
+[["By the time we arrived at the hotel, the restaurant had already closed.","Khi chúng tôi đến khách sạn thì nhà hàng đã đóng cửa."],["The museum is said to be one of the oldest in the country.","Bảo tàng được cho là một trong những nơi lâu đời nhất cả nước."],["Although the weather was terrible, we still enjoyed our trip to the mountains.","Dù thời tiết rất tệ, chúng tôi vẫn tận hưởng chuyến đi lên núi."],["He suggested that we should leave early to avoid the traffic.","Anh ấy gợi ý chúng ta nên đi sớm để tránh kẹt xe."]]],
+"Công việc":[
+[["I start work at eight.","Tôi bắt đầu làm việc lúc tám giờ."],["My office is near here.","Văn phòng của tôi ở gần đây."],["She is a nurse.","Cô ấy là y tá."],["He works very hard.","Anh ấy làm việc rất chăm chỉ."],["We have a meeting today.","Hôm nay chúng tôi có cuộc họp."]],
+[["I have to finish this report before Friday.","Tôi phải làm xong báo cáo này trước thứ Sáu."],["My boss asked me to call the customer again.","Sếp bảo tôi gọi lại cho khách hàng."],["She has worked at this company for five years.","Cô ấy đã làm ở công ty này được năm năm."],["Could you send me the file by email?","Bạn gửi cho tôi tập tin qua email được không?"]],
+[["The company announced that it would reduce its prices next quarter.","Công ty thông báo sẽ giảm giá vào quý tới."],["If I had known about the meeting, I would have prepared better.","Nếu biết trước cuộc họp, tôi đã chuẩn bị kỹ hơn."],["The manager, who joined us last year, has already made many changes.","Người quản lý, vào làm từ năm ngoái, đã tạo ra nhiều thay đổi."],["It's not worth worrying about things you can't control.","Không đáng lo lắng về những điều bạn không kiểm soát được."]]],
+"Sức khoẻ":[
+[["I have a headache.","Tôi bị đau đầu."],["Drink more water every day.","Hãy uống nhiều nước hơn mỗi ngày."],["He goes running every morning.","Anh ấy chạy bộ mỗi sáng."],["I feel tired today.","Hôm nay tôi thấy mệt."],["Wash your hands before you eat.","Rửa tay trước khi ăn nhé."]],
+[["You should go to bed earlier tonight.","Tối nay bạn nên đi ngủ sớm hơn."],["I've had a cold since last Monday.","Tôi bị cảm từ thứ Hai tuần trước."],["The doctor told me to take this medicine twice a day.","Bác sĩ dặn tôi uống thuốc này hai lần một ngày."],["Walking for thirty minutes a day is good for your heart.","Đi bộ ba mươi phút mỗi ngày tốt cho tim."]],
+[["Scientists believe that regular exercise improves both memory and mood.","Các nhà khoa học tin rằng tập thể dục đều đặn cải thiện cả trí nhớ và tâm trạng."],["Many people find it difficult to wake up early in winter.","Nhiều người thấy khó dậy sớm vào mùa đông."],["She hardly ever complains, even when she's under a lot of pressure.","Cô ấy hầu như không bao giờ phàn nàn, kể cả khi chịu nhiều áp lực."],["If you had rested more, you wouldn't have felt so tired yesterday.","Nếu bạn nghỉ ngơi nhiều hơn thì hôm qua đã không mệt như vậy."]]],
+"Thời tiết":[
+[["It is very hot today.","Hôm nay trời rất nóng."],["I don't like rainy days.","Tôi không thích những ngày mưa."],["The sky is blue and clear.","Bầu trời xanh và quang đãng."],["It's cold in the morning.","Buổi sáng trời lạnh."],["Take your umbrella with you.","Mang theo ô nhé."]],
+[["If it rains tomorrow, we will stay at home.","Nếu mai trời mưa, chúng ta sẽ ở nhà."],["It has been raining since early this morning.","Trời mưa từ sáng sớm đến giờ."],["The weather was so nice that we went for a walk.","Thời tiết đẹp đến mức chúng tôi đi dạo."],["They say a big storm is coming this weekend.","Người ta nói cuối tuần này có bão lớn."]],
+[["Although the weather was terrible, the match continued as planned.","Mặc dù thời tiết rất tệ, trận đấu vẫn diễn ra như kế hoạch."],["The temperature dropped so quickly that many people caught a cold.","Nhiệt độ giảm nhanh đến mức nhiều người bị cảm."],["Had we checked the forecast, we wouldn't have gone to the beach.","Nếu đã xem dự báo thời tiết, chúng tôi đã không đi biển."],["The heavy rain, which lasted for three days, caused flooding in the city.","Trận mưa lớn kéo dài ba ngày đã gây ngập lụt trong thành phố."]]]
+};
+const TOPICS=["Tất cả",...Object.keys(BANK)];
 const LV=["Dễ","Vừa","Khó"];
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -219,48 +297,88 @@ confirmBtn("delm","Xoá thành viên","Bấm lần nữa để xoá hẳn ",m=>{
 function setLevel(l){level=l;store.set("nc_level",l);for(const b of $("levels").children)b.setAttribute("aria-pressed",+b.dataset.l===l)}
 $("levels").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;setLevel(+b.dataset.l);newItem()});
 
+let topic=store.get("nc_topic","Tất cả");if(!TOPICS.includes(topic))topic="Tất cả";
+function drawTopics(){$("topics").innerHTML=TOPICS.map(x=>`<button data-t="${esc(x)}" aria-pressed="${x===topic}">${esc(x)}</button>`).join("")}
+$("topics").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;topic=b.dataset.t;store.set("nc_topic",topic);drawTopics();newItem();b.scrollIntoView({block:"nearest",inline:"center",behavior:"smooth"})});
 function pick(){
-  const list=BANK[level];let pool=list.filter(x=>!used.has(x[0]));
-  if(!pool.length){used.clear();pool=list}
-  const x=pool[Math.floor(Math.random()*pool.length)];used.add(x[0]);return{en:x[0],vi:x[1]};
+  const names=topic==="Tất cả"?Object.keys(BANK):[topic];
+  const list=names.flatMap(n=>BANK[n][level].map(x=>({en:x[0],vi:x[1],t:n})));
+  let pool=list.filter(x=>!used.has(x.en));
+  if(!pool.length){list.forEach(x=>used.delete(x.en));pool=list}
+  const x=pool[Math.floor(Math.random()*pool.length)];used.add(x.en);return x;
 }
 function newItem(it){
   item=it||pick();plays=0;tries=0;scored=false;
-  $("plays").textContent="Đã nghe: 0 lần";$("qnum").textContent="Câu "+qn+" · "+LV[level];
-  $("ans").value="";$("res").classList.remove("on");$("key").classList.remove("on");$("ai").hidden=true;
+  $("plays").textContent="Đã nghe: 0 lần";$("qnum").textContent="Câu "+qn+" · "+LV[level]+" · "+(item.t||topic);
+  $("ans").value="";$("meaning").textContent="";$("res").classList.remove("on");
+  if(typeof mode!=="undefined"&&mode==="speak")showSpeak();$("key").classList.remove("on");$("ai").hidden=true;
 }
 
-/* ---------- Phát âm (giọng của máy) ---------- */
-let voiceName=store.get("nc_voice",""), voices=[];
+/* ---------- Phát âm: giọng AI (Gemini) + giọng chuẩn của máy dự phòng ---------- */
+const AIV=[["ai:Kore","AI · Nữ (Kore)"],["ai:Aoede","AI · Nữ 2 (Aoede)"],["ai:Puck","AI · Nam (Puck)"],["ai:Charon","AI · Nam 2 (Charon)"]];
+const JUNK=/albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|fred|kathy|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley|hysterical|deranged|pipe|princess/i;
+let voiceName=store.get("nc_voice2","ai:Kore"), voices=[], aiVoiceOk=true;
+const audioCache=new Map(); const player=new Audio(); player.preload="auto";
+const SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 function setPlaying(on){$("play").classList.toggle("on",on)}
 function info(t,bad){const el=$("voiceinfo");el.textContent=t;el.style.color=bad?"var(--red)":""}
 function loadVoices(){
-  try{voices=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang))}catch(e){voices=[]}
-  const sel=$("voice");if(!voices.length){sel.hidden=true;return}
-  sel.hidden=false;
-  voices.sort((a,b)=>(/US/.test(b.lang)-/US/.test(a.lang))||a.name.localeCompare(b.name));
-  sel.innerHTML='<option value="">Giọng tự chọn</option>'+voices.map(v=>`<option value="${esc(v.name)}">${esc(v.name.replace(/Microsoft |Google /,""))} (${esc(v.lang)})</option>`).join("");
-  sel.value=voices.some(v=>v.name===voiceName)?voiceName:"";
+  try{voices=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)&&!JUNK.test(v.name))}catch(e){voices=[]}
+  const good=v=>/premium|enhanced|natural|neural|online|google|samantha|daniel|karen|moira|tessa|aria|jenny|guy/i.test(v.name);
+  voices.sort((a,b)=>(good(b)-good(a))||(/US/.test(b.lang)-/US/.test(a.lang))||a.name.localeCompare(b.name));
+  const sel=$("voice");sel.hidden=false;
+  sel.innerHTML=(aiVoiceOk?`<optgroup label="Giọng AI tự nhiên">${AIV.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</optgroup>`:"")+
+    (voices.length?`<optgroup label="Giọng của máy">${voices.slice(0,12).map(v=>`<option value="dev:${esc(v.name)}">${esc(v.name.replace(/Microsoft |Google /,"").replace(/ \(.*\)/,""))} (${esc(v.lang)})</option>`).join("")}</optgroup>`:"");
+  const opts=[...sel.options].map(o=>o.value);
+  if(!opts.includes(voiceName))voiceName=opts[0]||"";
+  sel.value=voiceName;
 }
-function speak(rate){
-  if(!item)return;plays++;$("plays").textContent="Đã nghe: "+plays+" lần";
+function deviceSpeak(rate,name){
   const ss=window.speechSynthesis;
-  if(!ss||!window.SpeechSynthesisUtterance){info("Trình duyệt này không có giọng đọc. Hãy mở bằng Chrome, Edge hoặc Safari.",true);return}
-  setPlaying(true);
+  if(!ss||!window.SpeechSynthesisUtterance){setPlaying(false);info("Máy này không có giọng đọc dự phòng.",true);return}
   try{
     ss.cancel();ss.resume&&ss.resume();
     const u=new SpeechSynthesisUtterance(item.en);u.lang="en-US";u.rate=rate;u.volume=1;
-    const v=voices.find(v=>v.name===voiceName)||voices.find(v=>/en(-|_)US/i.test(v.lang))||voices[0];if(v)u.voice=v;
-    let ok=false;u.onstart=()=>{ok=true;info("Đang phát...")};
+    const v=voices.find(v=>v.name===name)||voices[0];if(v)u.voice=v;
+    let ok=false;u.onstart=()=>{ok=true;info("Đang phát (giọng của máy)...")};
     u.onend=()=>{setPlaying(false);info("Gõ lại câu bên dưới. Nghe lại bao nhiêu lần cũng được.")};
-    u.onerror=e=>{setPlaying(false);if(e.error!=="interrupted"&&e.error!=="canceled")info("Giọng đọc bị lỗi ("+(e.error||"?")+"). Thử chọn giọng khác.",true)};
+    u.onerror=e=>{setPlaying(false);if(e.error!=="interrupted"&&e.error!=="canceled")info("Giọng đọc bị lỗi ("+(e.error||"?")+").",true)};
     ss.speak(u);
-    setTimeout(()=>{if(!ok&&!ss.speaking){setPlaying(false);info("Không phát ra tiếng. Kiểm tra âm lượng, tắt chế độ im lặng (iPhone), hoặc chọn giọng khác.",true)}},3000);
+    setTimeout(()=>{if(!ok&&!ss.speaking){setPlaying(false);info("Không phát ra tiếng. Kiểm tra âm lượng, tắt chế độ im lặng (iPhone).",true)}},3000);
   }catch(e){setPlaying(false);info("Máy này không phát được giọng đọc.",true)}
 }
-$("play").onclick=()=>speak(0.95);
-$("slow").onclick=()=>speak(0.7);
-$("voice").onchange=e=>{voiceName=e.target.value;store.set("nc_voice",voiceName);speak(0.95)};
+async function aiSpeak(rate,voice){
+  // mở khoá âm thanh ngay trong lúc bấm (cần cho iPhone)
+  try{player.pause();player.src=SILENT;player.play().catch(()=>{})}catch(e){}
+  const key=voice+"|"+item.en;let url=audioCache.get(key);
+  if(!url){
+    info("Đang tải giọng AI...");
+    const r=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:item.en,voice})});
+    if(!r.ok){let d={};try{d=await r.json()}catch(e){}const er=new Error(d.error||("HTTP "+r.status));er.status=r.status;throw er}
+    url=URL.createObjectURL(await r.blob());audioCache.set(key,url);
+  }
+  player.src=url;player.playbackRate=rate;try{player.preservesPitch=true}catch(e){}
+  player.onended=()=>{setPlaying(false);info("Gõ lại câu bên dưới. Nghe lại bao nhiêu lần cũng được.")};
+  await player.play();info("Đang phát (giọng AI)...");
+}
+async function speak(rate){
+  if(!item)return;plays++;$("plays").textContent="Đã nghe: "+plays+" lần";
+  setPlaying(true);
+  try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}
+  try{player.pause()}catch(e){}
+  if(voiceName.startsWith("ai:")){
+    try{await aiSpeak(rate,voiceName.slice(3));return}
+    catch(e){
+      if(e.status===404||e.status===500){aiVoiceOk=false;loadVoices()}
+      info((e.status===429?"Giọng AI đang quá tải":"Giọng AI lỗi")+", tạm dùng giọng của máy.",true);
+      deviceSpeak(rate,"");return;
+    }
+  }
+  deviceSpeak(rate,voiceName.slice(4));
+}
+$("play").onclick=()=>speak(1);
+$("slow").onclick=()=>speak(0.75);
+$("voice").onchange=e=>{voiceName=e.target.value;store.set("nc_voice2",voiceName);speak(1)};
 
 /* ---------- Chấm điểm ---------- */
 const NUM={"0":"zero","1":"one","2":"two","3":"three","4":"four","5":"five","6":"six","7":"seven","8":"eight","9":"nine","10":"ten","12":"twelve"};
@@ -294,6 +412,7 @@ function grade(){
   $("pct").textContent=pct+"%";
   $("verdict").textContent=pct===100?"Tuyệt vời! Chép đúng hết.":pct>=80?"Gần đúng rồi, nghe lại chỗ tô màu nhé.":pct>=50?"Được một nửa, nghe chậm thử xem.":"Nghe lại vài lần rồi thử tiếp nhé.";
   $("words").innerHTML=ops.map(o=>o.k==="ok"?`<span class="w ok">${esc(o.u.raw)}</span>`:o.k==="miss"?`<span class="w miss" title="Thiếu từ">___</span>`:o.k==="extra"?`<span class="w extra" title="Từ thừa">${esc(o.u.raw)}</span>`:o.k==="near"?`<span class="w near" title="Sai chính tả">${esc(o.u.raw)}</span>`:`<span class="w bad" title="Từ sai">${esc(o.u.raw)}</span>`).join("");
+  const mn=$("meaning");mn.innerHTML="";if(item.vi){const bb=document.createElement("b");bb.textContent="Nghĩa: ";mn.append(bb,document.createTextNode(item.vi))}
   $("res").classList.add("on");
   if(pct===100){reveal();}
   if(!scored&&pct===100){scored=true;const m=curM();if(m){const add=Math.max(10-(tries-1)*2-Math.max(0,plays-3),4)+level*2;m.pts+=add;m.done++;drawMembers();push({action:"score",name:m.name,token:tokens[m.name],pts:add}).catch(()=>{})}}
@@ -341,15 +460,91 @@ $("gen").onclick=async()=>{
   try{
     const lvDesc=["rất dễ, 5-8 từ, thì hiện tại đơn/tiếp diễn, từ vựng đời thường","trung bình, 8-12 từ, có thì quá khứ/hiện tại hoàn thành/câu điều kiện","khó, 12-18 từ, mệnh đề quan hệ, câu điều kiện loại 3, từ nối"][level];
     const avoid=[...used].slice(-10).join(" | ");
-    const raw=await askAI(`Tạo MỘT câu tiếng Anh tự nhiên để luyện nghe chép chính tả cho người Việt, mức độ ${lvDesc}. Chủ đề gia đình, trường học, công việc hoặc du lịch. Tránh trùng các câu: ${avoid}. Chỉ trả về JSON đúng dạng {"en":"...","vi":"bản dịch tiếng Việt"}.`,true);
+    const raw=await askAI(`Tạo MỘT câu tiếng Anh tự nhiên để luyện nghe chép chính tả cho người Việt, mức độ ${lvDesc}. Chủ đề: ${topic==="Tất cả"?"đời sống hằng ngày":topic}. Tránh trùng các câu: ${avoid}. Chỉ trả về JSON đúng dạng {"en":"...","vi":"bản dịch tiếng Việt"}.`,true);
     let r=null;try{r=JSON.parse(raw.replace(/^```(json)?|```$/g,"").trim())}catch(e){}
-    if(r&&typeof r.en==="string"&&r.en.trim()){qn++;used.add(r.en);newItem({en:r.en.trim().slice(0,300),vi:typeof r.vi==="string"?r.vi:""})}
+    if(r&&typeof r.en==="string"&&r.en.trim()){qn++;used.add(r.en);newItem({en:r.en.trim().slice(0,300),vi:typeof r.vi==="string"?r.vi:"",t:topic==="Tất cả"?"AI":topic})}
   }catch(e){if(e&&e.code==="off"){aiOn=false;b.hidden=true}else{b.textContent="AI lỗi, thử lại";setTimeout(()=>b.textContent="✦ AI tạo câu mới",2500);b.disabled=false;return}}
   b.disabled=false;b.textContent="✦ AI tạo câu mới";
 };
 
+/* ---------- Tập nói ---------- */
+let mode=store.get("nc_mode","listen"), rec=null, myUrl="", spokeScored=false, busy=false;
+function setMode(m){mode=m;store.set("nc_mode",m);document.body.classList.toggle("speaking",m==="speak");
+  for(const b of $("modes").children)b.setAttribute("aria-pressed",b.dataset.m===m);
+  if(m==="speak")showSpeak();}
+$("modes").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setMode(b.dataset.m)});
+function sinfo(t,bad){const el=$("sinfo");el.textContent=t;el.style.color=bad?"var(--red)":""}
+function showSpeak(){
+  if(!item)return;
+  $("sqnum").textContent="Câu "+qn+" · "+LV[level]+" · "+(item.t||topic);
+  $("sent").textContent=item.en;$("sentvi").textContent=item.vi||"";
+  $("sres").classList.remove("on");$("mine").hidden=true;spokeScored=false;
+  if(myUrl){URL.revokeObjectURL(myUrl);myUrl=""}
+  sinfo("Bấm mic, đọc xong bấm lần nữa để chấm.");
+}
+function wavEncode(f32,inRate){
+  const outRate=16000,ratio=inRate/outRate,n=Math.floor(f32.length/ratio),pcm=new Int16Array(n);
+  for(let i=0;i<n;i++){let s=0,c=0;for(let j=Math.floor(i*ratio);j<Math.floor((i+1)*ratio)&&j<f32.length;j++){s+=f32[j];c++}
+    const v=Math.max(-1,Math.min(1,c?s/c:0));pcm[i]=v<0?v*0x8000:v*0x7fff}
+  const buf=new ArrayBuffer(44+pcm.length*2),dv=new DataView(buf),w=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i))};
+  w(0,"RIFF");dv.setUint32(4,36+pcm.length*2,true);w(8,"WAVE");w(12,"fmt ");dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,outRate,true);dv.setUint32(28,outRate*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,"data");dv.setUint32(40,pcm.length*2,true);
+  new Int16Array(buf,44).set(pcm);return new Blob([buf],{type:"audio/wav"});
+}
+async function startRec(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){sinfo("Trình duyệt này không cho dùng mic. Hãy mở bằng Chrome hoặc Safari.",true);return}
+  try{player.pause();speechSynthesis&&speechSynthesis.cancel()}catch(e){}
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}})}
+  catch(e){sinfo("Chưa được phép dùng mic. Bấm biểu tượng ổ khoá cạnh địa chỉ web và cho phép Micro.",true);return}
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const src=ctx.createMediaStreamSource(stream),proc=ctx.createScriptProcessor(4096,1,1),chunks=[];
+  proc.onaudioprocess=e=>chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  src.connect(proc);proc.connect(ctx.destination);
+  const t0=Date.now();
+  rec={stream,ctx,src,proc,chunks,rate:ctx.sampleRate,tick:setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$("srec").textContent="Đang ghi âm... "+s+"s";if(s>=15)stopRec()},250)};
+  $("mic").classList.add("rec");$("mic").setAttribute("aria-label","Dừng và chấm");sinfo("Đang nghe bạn nói... đọc xong bấm mic lần nữa.");
+}
+async function stopRec(){
+  if(!rec)return;const r=rec;rec=null;clearInterval(r.tick);
+  try{r.proc.disconnect();r.src.disconnect();r.stream.getTracks().forEach(t=>t.stop());r.ctx.close()}catch(e){}
+  $("mic").classList.remove("rec");$("mic").setAttribute("aria-label","Bấm để nói");$("srec").textContent="";
+  const len=r.chunks.reduce((a,c)=>a+c.length,0);
+  if(len<r.rate*0.6){sinfo("Ghi âm ngắn quá, bấm mic và đọc lại nhé.",true);return}
+  const all=new Float32Array(len);let o=0;for(const c of r.chunks){all.set(c,o);o+=c.length}
+  let peak=0;for(let i=0;i<all.length;i+=64)peak=Math.max(peak,Math.abs(all[i]));
+  if(peak<0.02){sinfo("Không nghe thấy tiếng. Kiểm tra mic rồi đọc to hơn nhé.",true);return}
+  const blob=wavEncode(all,r.rate);
+  if(myUrl)URL.revokeObjectURL(myUrl);myUrl=URL.createObjectURL(blob);$("mine").hidden=false;
+  grade2(blob);
+}
+async function grade2(blob){
+  busy=true;$("mic").disabled=true;sinfo("Cô giáo AI đang nghe và chấm...");
+  try{
+    const bytes=new Uint8Array(await blob.arrayBuffer());let bin="";for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+    const r=await fetch("/api/speak",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:item.en,audio:btoa(bin)})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(r.status===429?"AI đang bận, đợi chút rồi thử lại.":(d.error||("Lỗi "+r.status)));
+    $("spct").textContent=d.score+"%";
+    $("sverdict").textContent=d.score>=90?"Phát âm rất tốt!":d.score>=75?"Khá tốt, sửa vài âm nữa là chuẩn.":d.score>=50?"Tạm được, nghe mẫu rồi đọc lại nhé.":"Nghe mẫu thật kỹ rồi thử lại nhé.";
+    const wbox=$("swords");wbox.innerHTML="";const tips=$("stips");tips.innerHTML="";
+    for(const x of d.words||[]){const s=document.createElement("span");s.className="sw "+(x.ok?"ok":"bad");s.textContent=x.w;if(x.tip)s.title=x.tip;wbox.append(s);
+      if(!x.ok&&x.tip){const li=document.createElement("li"),b=document.createElement("b");b.textContent=x.w+": ";li.append(b,document.createTextNode(x.tip));tips.append(li)}}
+    $("sheard").textContent=d.heard?"AI nghe được: “"+d.heard+"”":"";
+    $("sfeed").textContent=d.feedback||"";
+    $("sres").classList.add("on");sinfo("Bấm mic để đọc lại, hoặc Câu tiếp.");
+    if(!spokeScored&&d.score>=80){spokeScored=true;const m=curM();if(m){const add=Math.min(30,Math.round(d.score/10)+level*2);m.pts+=add;m.done++;drawMembers();push({action:"score",name:m.name,token:tokens[m.name],pts:add}).catch(()=>{})}}
+    $("sres").scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(e){sinfo(e.message||"Chấm bị lỗi, thử lại nhé.",true)}
+  busy=false;$("mic").disabled=false;
+}
+$("mic").onclick=()=>{if(busy)return;rec?stopRec():startRec()};
+$("model").onclick=()=>speak(1);
+$("mine").onclick=()=>{if(!myUrl)return;try{player.pause();player.src=myUrl;player.playbackRate=1;player.play()}catch(e){}};
+$("snext").onclick=()=>{qn++;newItem();showSpeak()};
+
 /* ---------- Khởi động ---------- */
-drawMembers();setLevel(level);newItem();
+drawMembers();setLevel(level);drawTopics();newItem();setMode(mode);
 pull();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
 setInterval(()=>{if(!document.hidden&&online)pull()},30000);
