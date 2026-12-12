@@ -317,7 +317,7 @@ function newItem(it){
 /* ---------- Phát âm: giọng AI (Gemini) + giọng chuẩn của máy dự phòng ---------- */
 const AIV=[["ai:Kore","AI · Nữ (Kore)"],["ai:Aoede","AI · Nữ 2 (Aoede)"],["ai:Puck","AI · Nam (Puck)"],["ai:Charon","AI · Nam 2 (Charon)"]];
 const JUNK=/albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|fred|kathy|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley|hysterical|deranged|pipe|princess/i;
-let voiceName=store.get("nc_voice2","ai:Kore"), voices=[], aiVoiceOk=true;
+let voiceName=store.get("nc_voice2","ai:Kore"), voices=[], aiVoiceOk=true, aiPauseUntil=0;
 const audioCache=new Map(); const player=new Audio(); player.preload="auto";
 const SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 function setPlaying(on){$("play").classList.toggle("on",on)}
@@ -353,7 +353,7 @@ async function aiSpeak(rate,voice){
   const key=voice+"|"+item.en;let url=audioCache.get(key);
   if(!url){
     info("Đang tải giọng AI...");
-    const r=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:item.en,voice})});
+    const r=await fetch("/api/tts?voice="+encodeURIComponent(voice)+"&text="+encodeURIComponent(item.en));
     if(!r.ok){let d={};try{d=await r.json()}catch(e){}const er=new Error(d.error||("HTTP "+r.status));er.status=r.status;throw er}
     url=URL.createObjectURL(await r.blob());audioCache.set(key,url);
   }
@@ -366,15 +366,18 @@ async function speak(rate){
   setPlaying(true);
   try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}
   try{player.pause()}catch(e){}
-  if(voiceName.startsWith("ai:")){
+  const useAI=voiceName.startsWith("ai:")&&Date.now()>aiPauseUntil;
+  if(useAI){
     try{await aiSpeak(rate,voiceName.slice(3));return}
     catch(e){
+      setPlaying(false);
       if(e.status===404||e.status===500){aiVoiceOk=false;loadVoices()}
-      info((e.status===429?"Giọng AI đang quá tải":"Giọng AI lỗi")+", tạm dùng giọng của máy.",true);
-      deviceSpeak(rate,"");return;
+      aiPauseUntil=Date.now()+90000;
+      info((e.status===429?"Giọng AI đang bận":"Giọng AI lỗi")+". Bấm loa lần nữa để nghe bằng giọng của máy.",true);
+      return;
     }
   }
-  deviceSpeak(rate,voiceName.slice(4));
+  deviceSpeak(rate,voiceName.startsWith("dev:")?voiceName.slice(4):"");
 }
 $("play").onclick=()=>speak(1);
 $("slow").onclick=()=>speak(0.75);
